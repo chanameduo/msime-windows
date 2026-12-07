@@ -18,7 +18,8 @@ namespace FanyImeIpc
 // query.  They must not turn a shorter cloud query into word-creation mode.
 constexpr bool ShouldEnterCreatingWord(CandidateSource source, bool continues_composition) noexcept
 {
-    return continues_composition && source != CandidateSource::CloudSuggestion;
+    return continues_composition && source != CandidateSource::CloudSuggestion &&
+           source != CandidateSource::AiSuggestion;
 }
 
 // 整句落库的长度上限，对标词库里短语自身的上限
@@ -206,7 +207,7 @@ inline std::optional<size_t> SlottedEnglishIndex(const std::vector<WordItem> &it
 // from that default afterwards, and explicit English ranking choices are
 // reapplied last.
 inline void NormalizeMixedCandidateOrder(std::vector<WordItem> &items, size_t local_prefix_slots = 1,
-                                         const EnglishPlacement &english_placement = {})
+                                         const EnglishPlacement &english_placement = {}, bool promote_ai_first = false)
 {
     // 精确英文命中且有简拼/不完整输入时先去掉整句猜测：英文、普通词的位置都不动，只少了猜出来的那几条。
     // 完整拼音输入的整句是正常候选，隐藏由调用方按 is_all_complete_pure_pinyin 决定。
@@ -312,7 +313,7 @@ inline void NormalizeMixedCandidateOrder(std::vector<WordItem> &items, size_t lo
     }
 
     // 没有云候选时 AI 紧跟在英文后面，它和英文前面的候选一样不该被额外的英文挤出首页。
-    const bool ai_follows_english = !cloud_candidate && ai_candidate;
+    const bool ai_follows_english = !cloud_candidate && ai_candidate && !promote_ai_first;
     size_t slot = IndexAfterLocalCandidates(items, local_prefix_slots);
     if (!date_time_candidates.empty())
     {
@@ -324,7 +325,7 @@ inline void NormalizeMixedCandidateOrder(std::vector<WordItem> &items, size_t lo
     if (cloud_candidate)
     {
         insert_at(slot++, std::move(*cloud_candidate));
-        if (ai_candidate)
+        if (ai_candidate && !promote_ai_first)
             insert_at(slot++, std::move(*ai_candidate));
     }
     std::optional<size_t> english_index;
@@ -334,7 +335,7 @@ inline void NormalizeMixedCandidateOrder(std::vector<WordItem> &items, size_t lo
         insert_at(slot++, std::move(english_candidates.front()));
         english_candidates.erase(english_candidates.begin());
     }
-    if (!cloud_candidate && ai_candidate)
+    if (!cloud_candidate && ai_candidate && !promote_ai_first)
         insert_at(slot++, std::move(*ai_candidate));
 
     // 首个 emoji 是查询里最匹配的，占首页末位；每页不足两个时没有可让的位置，和其余 emoji 一起排末尾。
@@ -434,5 +435,7 @@ inline void NormalizeMixedCandidateOrder(std::vector<WordItem> &items, size_t lo
     // 其余符号在首个符号之后追加：首个符号没有普通位置可占、排到末尾时，再归一化取到的首个符号还是它。
     for (auto &candidate : symbol_candidates)
         items.push_back(std::move(candidate));
+    if (promote_ai_first && ai_candidate)
+        items.insert(items.begin(), std::move(*ai_candidate));
 }
 } // namespace FanyImeIpc

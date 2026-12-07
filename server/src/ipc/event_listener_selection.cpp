@@ -680,9 +680,10 @@ void ProcessSelectionKey(UINT keycode, uint64_t client_id, uint64_t activation_e
                 ? FanyImeIpc::SimplifiedAiCandidateText(curWord, GetConfiguredCharacterSet(),
                                                         ChineseConverter::ToSimplified, ChineseConverter::ToTraditional)
                 : curWord;
-        if (curWordItem.source == CandidateSource::AiSuggestion && !aiCommittedPinyin.empty())
+        if (curWordItem.source == CandidateSource::AiSuggestion)
         {
-            EnqueueStoreUserPhraseTask(aiCommittedPinyin, learnedWord, aiCommittedPinyinIsCanonical);
+            if (!aiCommittedPinyin.empty())
+                EnqueueStoreUserPhraseTask(aiCommittedPinyin, learnedWord, aiCommittedPinyinIsCanonical);
             Global::ai_candidate = {};
         }
 
@@ -690,6 +691,7 @@ void ProcessSelectionKey(UINT keycode, uint64_t client_id, uint64_t activation_e
 
         if (!isNeedCreateWord)
         {
+            UpdateAiInput("");
             g_inputSession->reset_state();
             if (g_r_mode_original_session)
             {

@@ -1126,7 +1126,8 @@ void PrepareCandidateList(uint64_t client_id, uint64_t activation_epoch)
             // 其余来源的位置全由归一化按来源摆，追加的先后只决定同来源内的顺序，与原列表一致。
             rebuilt.insert(rebuilt.end(), std::make_move_iterator(other_additions.begin()),
                            std::make_move_iterator(other_additions.end()));
-            FanyImeIpc::NormalizeMixedCandidateOrder(rebuilt, 1, CurrentEnglishPlacement(rebuilt));
+            FanyImeIpc::NormalizeMixedCandidateOrder(rebuilt, 1, CurrentEnglishPlacement(rebuilt),
+                                                     ShouldPromoteAiFirst());
             ui.item_total_count = static_cast<int>(rebuilt.size());
             CAND_DIAG_LOGF(L"mixed rows preserved english={} other={} input_units={}", english_additions.size(),
                            other_additions.size(), current_input.size());

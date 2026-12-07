@@ -2425,7 +2425,7 @@ int QuanpinDictionary::insert_word_to_series_cache_key(const std::string &cache_
             list.end());
     }
 
-    const bool promote_ai_typo = !quanpin::is_complete_pinyin_input(pinyin);
+    const bool promote_ai_typo = !quanpin::is_complete_pinyin_input(pinyin) || pinyin.size() >= 8;
     const auto exists = std::find_if(list.begin(), list.end(), [&](const WordItem &item) { return item.word == word; });
     if (exists == list.end())
     {
