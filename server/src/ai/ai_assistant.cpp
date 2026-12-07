@@ -19,7 +19,7 @@
 
 namespace
 {
-constexpr auto kIdleDelay = std::chrono::milliseconds(300);
+constexpr auto kIdleDelay = std::chrono::milliseconds(550);
 auto IdleDelay(const AiAssistant::Request &request)
 {
     return request.config.provider == "jev" ? std::chrono::milliseconds(200) : kIdleDelay;

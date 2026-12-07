@@ -6,10 +6,14 @@ namespace AiAssistant::detail
 {
 std::string BuildSuggestionCacheKey(const Request &request)
 {
+    // Reuse cached multi-syllable/typo results across cursor sentences for non-jev providers.
+    const std::string empty_context;
+    const std::string &cached_context =
+        (request.config.provider != "jev" && request.raw_input.size() >= 6) ? empty_context : request.context;
     return nlohmann::json{{"provider", request.config.provider}, {"endpoint", request.config.endpoint},
                           {"model", request.config.model},       {"thinking", request.config.thinking},
                           {"prompt", request.config.prompt},     {"pinyin_segments", request.pinyin_segments},
-                          {"raw_input", request.raw_input},      {"context", request.context},
+                          {"raw_input", request.raw_input},      {"context", cached_context},
                           {"candidate_limit", request.config.candidate_limit},
                           {"candidates", request.candidates}}
         // context 与 prompt 是自由文本；键在无 try 的工作线程里构建，非法 UTF-8 不能抛出

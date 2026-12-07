@@ -10,7 +10,7 @@ namespace AiAssistant::detail
 class SuggestionCache
 {
   public:
-    static constexpr std::size_t kMaxEntries = 128;
+    static constexpr std::size_t kMaxEntries = 512;
 
     std::optional<std::string> Find(const std::string &key) const;
     void Store(std::string key, std::string candidate);

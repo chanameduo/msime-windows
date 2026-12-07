@@ -1,4 +1,0 @@
-﻿OK
-Path=C:\Program Files\metasequoiaime\server\MetasequoiaImeServer.exe
-Length=12140032
-LastWriteTime=2026-12-08T00:28:34.9573684+08:00

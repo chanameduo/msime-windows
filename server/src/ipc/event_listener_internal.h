@@ -43,6 +43,7 @@ namespace event_listener_detail
 void ClearJevSelection();
 void RefreshJevSelection();
 const std::string &JevSelectionWord();
+bool IsAiPinyinEligible(const std::string &provider);
 bool ShouldPromoteAiFirst();
 // 上一次混输回包合进 ui.items 时对应的输入（带大小写的完整串）。emoji、颜文字、符号、日期时间这些行
 // 只活在 ui.items 里，同一输入的重建要靠它判断能不能原样带过去。

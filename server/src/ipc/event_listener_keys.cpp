@@ -1962,13 +1962,9 @@ void HandleImeKey(uint64_t client_id, uint64_t activation_epoch, uint64_t reques
 
     const std::string ai_raw_seq = g_inputSession->get_pinyin_sequence();
     const std::string ai_seg = g_inputSession->get_pinyin_segmentation();
-    const bool ai_quanpin_typo_ok = g_inputSession->current_scheme_type() == SchemeType::Quanpin &&
-                                    ai_raw_seq.size() >= 2 && GetConfiguredAiAssistant().provider != "jev";
     const bool ai_eligible = !g_english_input_mode &&
                              !IsSpecialModeCompositionActive(g_inputSession->get_pinyin_sequence_with_cases()) &&
-                             (g_inputSession->current_scheme_type() == SchemeType::Quanpin ||
-                              g_inputSession->current_scheme_type() == SchemeType::Shuangpin) &&
-                             (g_inputSession->is_all_complete_pure_pinyin() || ai_quanpin_typo_ok) &&
+                             IsAiPinyinEligible(GetConfiguredAiAssistant().provider) &&
                              !g_inputSession->has_active_helpcode() &&
                              !GlobalIme::composition.creating_word.active;
     if (!suppress_async_lookup)

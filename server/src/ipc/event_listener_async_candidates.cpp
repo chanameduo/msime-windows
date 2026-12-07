@@ -85,6 +85,25 @@ void RefreshJevSelection()
         ClearJevSelection();
 }
 
+bool IsAiPinyinEligible(const std::string &provider)
+{
+    if (!g_inputSession)
+        return false;
+    const auto scheme = g_inputSession->current_scheme_type();
+    if (scheme == SchemeType::Shuangpin)
+        return g_inputSession->is_all_complete_pure_pinyin();
+    if (scheme != SchemeType::Quanpin)
+        return false;
+    if (provider == "jev")
+        return g_inputSession->is_all_complete_pure_pinyin();
+    const std::string &raw_seq = g_inputSession->get_pinyin_sequence();
+    const bool has_typo_or_non_pure =
+        !g_inputSession->is_all_complete_pure_pinyin() || !quanpin::is_complete_pinyin_input(raw_seq);
+    // Skip short normal words (handled instantly by local IME) to save API tokens; trigger AI on
+    // typos/mixed-English of 4+ chars or long pure-pinyin sentences of 10+ chars.
+    return has_typo_or_non_pure ? (raw_seq.size() >= 4) : (raw_seq.size() >= 10);
+}
+
 bool ShouldPromoteAiFirst()
 {
     if (!g_inputSession || !GetConfiguredAiAssistant().enabled || GetConfiguredAiAssistant().provider == "jev" ||
@@ -246,16 +265,11 @@ void ApplyAiCandidate(const std::string &candidate, const std::string &identity,
     const AiAssistantConfig &ai_config = GetConfiguredAiAssistant();
     const bool enabled = ai_config.enabled;
     const bool has_session = static_cast<bool>(g_inputSession);
-    const bool non_pinyin = has_session && g_inputSession->current_scheme_type() != SchemeType::Quanpin &&
-                            g_inputSession->current_scheme_type() != SchemeType::Shuangpin;
-    const bool complete = has_session && g_inputSession->is_all_complete_pure_pinyin();
     const std::string raw_seq = has_session ? g_inputSession->get_pinyin_sequence() : std::string{};
     const std::string seg = has_session ? g_inputSession->get_pinyin_segmentation() : std::string{};
-    const bool quanpin_typo_ok = has_session && g_inputSession->current_scheme_type() == SchemeType::Quanpin &&
-                                 raw_seq.size() >= 2 && ai_config.provider != "jev";
     const bool helpcode_active = has_session && g_inputSession->has_active_helpcode();
     const std::string current_identity = !seg.empty() ? seg : raw_seq;
-    if (!enabled || candidate.empty() || !has_session || non_pinyin || (!complete && !quanpin_typo_ok) ||
+    if (!enabled || candidate.empty() || !has_session || !IsAiPinyinEligible(ai_config.provider) ||
         helpcode_active || GlobalIme::composition.creating_word.active || current_identity != identity ||
         !CanMergeAsyncCandidates())
     {
