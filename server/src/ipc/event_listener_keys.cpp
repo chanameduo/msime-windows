@@ -1960,17 +1960,22 @@ void HandleImeKey(uint64_t client_id, uint64_t activation_epoch, uint64_t reques
         UpdateCloudInput(cloud_query_state.query_text, client_id, activation_epoch);
     }
 
+    const std::string ai_raw_seq = g_inputSession->get_pinyin_sequence();
+    const std::string ai_seg = g_inputSession->get_pinyin_segmentation();
+    const bool ai_quanpin_typo_ok = g_inputSession->current_scheme_type() == SchemeType::Quanpin &&
+                                    ai_raw_seq.size() >= 2 && GetConfiguredAiAssistant().provider != "jev";
     const bool ai_eligible = !g_english_input_mode &&
                              !IsSpecialModeCompositionActive(g_inputSession->get_pinyin_sequence_with_cases()) &&
                              (g_inputSession->current_scheme_type() == SchemeType::Quanpin ||
                               g_inputSession->current_scheme_type() == SchemeType::Shuangpin) &&
-                             g_inputSession->is_all_complete_pure_pinyin() && !g_inputSession->has_active_helpcode() &&
+                             (g_inputSession->is_all_complete_pure_pinyin() || ai_quanpin_typo_ok) &&
+                             !g_inputSession->has_active_helpcode() &&
                              !GlobalIme::composition.creating_word.active;
     if (!suppress_async_lookup)
     {
         ScopedKeyStage ai_query{client_id, activation_epoch, request_id, L"handle-async-query"};
-        UpdateAiInput(ai_eligible ? g_inputSession->get_pinyin_segmentation() : std::string{}, client_id,
-                      activation_epoch);
+        const std::string ai_identity = !ai_seg.empty() ? ai_seg : ai_raw_seq;
+        UpdateAiInput(ai_eligible ? ai_identity : std::string{}, client_id, activation_epoch);
     }
 
     // The shape the key leaves behind: a Backspace that keeps the creating word

@@ -2425,6 +2425,7 @@ int QuanpinDictionary::insert_word_to_series_cache_key(const std::string &cache_
             list.end());
     }
 
+    const bool promote_ai_typo = !quanpin::is_complete_pinyin_input(pinyin);
     const auto exists = std::find_if(list.begin(), list.end(), [&](const WordItem &item) { return item.word == word; });
     if (exists == list.end())
     {
@@ -2434,7 +2435,8 @@ int QuanpinDictionary::insert_word_to_series_cache_key(const std::string &cache_
         }
         else
         {
-            const size_t index = source == CandidateSource::AiSuggestion ? std::min<size_t>(2, list.size()) : 1;
+            const size_t index =
+                source == CandidateSource::AiSuggestion ? (promote_ai_typo ? 0 : std::min<size_t>(2, list.size())) : 1;
             list.insert(list.begin() + index, WordItem(pinyin, word, 1, source));
         }
     }
@@ -2447,7 +2449,8 @@ int QuanpinDictionary::insert_word_to_series_cache_key(const std::string &cache_
         {
             WordItem ai_item = std::move(*ai);
             list.erase(ai);
-            list.insert(list.begin() + std::min<size_t>(2, list.size()), std::move(ai_item));
+            const size_t ai_index = promote_ai_typo ? 0 : std::min<size_t>(2, list.size());
+            list.insert(list.begin() + ai_index, std::move(ai_item));
         }
     }
 

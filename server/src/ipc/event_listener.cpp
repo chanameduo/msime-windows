@@ -735,16 +735,22 @@ void UpdateAiInput(const std::string &identity, uint64_t client_id, uint64_t act
     ClearJevSelection();
     std::lock_guard lock(g_async_request_mutex);
     const AiAssistantConfig config = GetConfiguredAiAssistant();
+    const std::string raw_seq = g_inputSession ? g_inputSession->get_pinyin_sequence() : std::string{};
+    const bool quanpin_typo_ok = g_inputSession && g_inputSession->current_scheme_type() == SchemeType::Quanpin &&
+                                 raw_seq.size() >= 2 && config.provider != "jev";
     const bool usable = config.enabled && g_inputSession &&
                         (g_inputSession->current_scheme_type() == SchemeType::Quanpin ||
                          g_inputSession->current_scheme_type() == SchemeType::Shuangpin) &&
-                        g_inputSession->is_all_complete_pure_pinyin() && !g_inputSession->has_active_helpcode() &&
-                        !identity.empty() && !g_ai_sensitive_field;
+                        (g_inputSession->is_all_complete_pure_pinyin() || quanpin_typo_ok) &&
+                        !g_inputSession->has_active_helpcode() && !identity.empty() && !g_ai_sensitive_field;
     (void)0;
     AiAssistant::Request request;
     if (usable)
     {
         request.pinyin_segments = SplitPinyin(g_inputSession->get_pinyin_segmentation());
+        if (request.pinyin_segments.empty() && !raw_seq.empty())
+            request.pinyin_segments.push_back(raw_seq);
+        request.raw_input = raw_seq;
         request.context = FanyImeIpc::StripCredentialLikeText(g_ai_context);
         request.identity = identity;
         request.config = config;

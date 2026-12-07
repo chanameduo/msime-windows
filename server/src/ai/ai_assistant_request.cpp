@@ -17,6 +17,7 @@ nlohmann::json BuildRequestBody(const Request &request)
     const bool thinking = vendor == VoiceInput::ChatVendor::DeepSeek &&
                           VoiceInput::IsValidThinkingLevel(config.thinking) && config.thinking != "disabled";
     nlohmann::json input = {{"segmented_pinyin", request.pinyin_segments},
+                            {"raw_input", request.raw_input},
                             {"context", request.context},
                             {"candidate_limit", config.candidate_limit}};
     nlohmann::json body = {

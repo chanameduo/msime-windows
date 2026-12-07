@@ -19,7 +19,7 @@
 
 namespace
 {
-constexpr auto kIdleDelay = std::chrono::milliseconds(650);
+constexpr auto kIdleDelay = std::chrono::milliseconds(300);
 auto IdleDelay(const AiAssistant::Request &request)
 {
     return request.config.provider == "jev" ? std::chrono::milliseconds(200) : kIdleDelay;
@@ -47,7 +47,8 @@ std::string Fetch(const AiAssistant::Request &request, uint64_t generation, Jev:
     const bool token_missing =
         token.empty() && config.provider != "jev" && AiAssistant::ProviderUsesToken(config.provider);
     if (!config.enabled || token_missing || config.endpoint.empty() || config.model.empty() ||
-        request.pinyin_segments.empty() || !g_running || g_generation.load() != generation)
+        (request.pinyin_segments.empty() && request.raw_input.empty()) || !g_running ||
+        g_generation.load() != generation)
     {
         (void)0;
         return {};

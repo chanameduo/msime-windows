@@ -231,15 +231,21 @@ void ApplyAiCandidate(const std::string &candidate, const std::string &identity,
 {
     if (!engine_query || FindAiRequestOrigin(identity, generation).client_id == 0)
         return;
-    const bool enabled = GetConfiguredAiAssistant().enabled;
+    const AiAssistantConfig &ai_config = GetConfiguredAiAssistant();
+    const bool enabled = ai_config.enabled;
     const bool has_session = static_cast<bool>(g_inputSession);
     const bool non_pinyin = has_session && g_inputSession->current_scheme_type() != SchemeType::Quanpin &&
                             g_inputSession->current_scheme_type() != SchemeType::Shuangpin;
     const bool complete = has_session && g_inputSession->is_all_complete_pure_pinyin();
+    const std::string raw_seq = has_session ? g_inputSession->get_pinyin_sequence() : std::string{};
+    const std::string seg = has_session ? g_inputSession->get_pinyin_segmentation() : std::string{};
+    const bool quanpin_typo_ok = has_session && g_inputSession->current_scheme_type() == SchemeType::Quanpin &&
+                                 raw_seq.size() >= 2 && ai_config.provider != "jev";
     const bool helpcode_active = has_session && g_inputSession->has_active_helpcode();
-    const std::string current_identity = has_session ? g_inputSession->get_pinyin_segmentation() : std::string{};
-    if (!enabled || candidate.empty() || !has_session || non_pinyin || !complete || helpcode_active ||
-        GlobalIme::composition.creating_word.active || current_identity != identity || !CanMergeAsyncCandidates())
+    const std::string current_identity = !seg.empty() ? seg : raw_seq;
+    if (!enabled || candidate.empty() || !has_session || non_pinyin || (!complete && !quanpin_typo_ok) ||
+        helpcode_active || GlobalIme::composition.creating_word.active || current_identity != identity ||
+        !CanMergeAsyncCandidates())
     {
         (void)0;
         return;
@@ -282,9 +288,16 @@ void ApplyAiCandidate(const std::string &candidate, const std::string &identity,
     items.erase(std::remove_if(items.begin(), items.end(),
                                [](const WordItem &item) { return item.source == CandidateSource::AiSuggestion; }),
                 items.end());
-    const size_t insert_index = std::min<size_t>(2, items.size());
+    const size_t insert_index = !complete ? 0 : std::min<size_t>(2, items.size());
     items.insert(items.begin() + insert_index, WithFirstTraditionalSpelling(*accepted));
     FanyImeIpc::NormalizeMixedCandidateOrder(items, 1, CurrentEnglishPlacement(items));
+    if (!complete)
+    {
+        const auto ai_it = std::find_if(items.begin(), items.end(),
+                                        [](const WordItem &item) { return item.source == CandidateSource::AiSuggestion; });
+        if (ai_it != items.end() && ai_it != items.begin())
+            std::rotate(items.begin(), ai_it, ai_it + 1);
+    }
     (void)0;
     Global::ai_candidate = {true, candidate, query.committed_pinyin};
     Global::candidate_ui.item_total_count = static_cast<int>(items.size());

@@ -11,6 +11,7 @@ namespace AiAssistant
 struct Request
 {
     std::vector<std::string> pinyin_segments;
+    std::string raw_input;
     std::string context;
     std::string identity;
     AiAssistantConfig config;

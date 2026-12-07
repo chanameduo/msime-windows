@@ -728,10 +728,7 @@ std::optional<OnlineQuery> InputSession::online_query() const
     query.pinyin_segments = quanpin::split_segments(
         request.normalized_segmentation.empty() ? query.query_text : request.normalized_segmentation);
     query.cloud_eligible = true;
-    query.ai_eligible =
-        !query.pinyin_segments.empty() &&
-        std::all_of(query.pinyin_segments.begin(), query.pinyin_segments.end(),
-                    [](const std::string &segment) { return quanpin::is_complete_pinyin_input(segment); });
+    query.ai_eligible = !query.pinyin_segments.empty() || !request.raw_input.empty();
     return query;
 }
 

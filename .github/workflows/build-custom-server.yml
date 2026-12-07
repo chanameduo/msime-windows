@@ -1,0 +1,71 @@
+name: Build Custom MetasequoiaImeServer
+
+on:
+  push:
+    branches:
+      - custom-ai-typo
+  workflow_dispatch:
+
+jobs:
+  build-server:
+    name: Build Custom Server (x64)
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      VCPKG_DEFAULT_BINARY_CACHE: ${{ runner.temp }}\vcpkg-archives
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Prepare vcpkg cache directory
+        shell: pwsh
+        run: New-Item -ItemType Directory -Force -Path "$env:VCPKG_DEFAULT_BINARY_CACHE" | Out-Null
+
+      - name: Cache vcpkg binary archives
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}\vcpkg-archives
+          key: vcpkg-custom-server-v0.15.0-${{ hashFiles('server/vcpkg.json', 'scripts/ci/install-boost.ps1') }}
+
+      - name: Set up MSVC environment
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Install Boost
+        shell: pwsh
+        run: ./scripts/ci/install-boost.ps1
+
+      - name: Configure CMake
+        shell: pwsh
+        run: |
+          cmake -S server -B server/build-release -G "Ninja Multi-Config" `
+            "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" `
+            -DVCPKG_TARGET_TRIPLET=x64-windows `
+            -DBUILD_TESTING=OFF
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build MetasequoiaImeServer
+        shell: pwsh
+        run: |
+          cmake --build server/build-release --config Release --target MetasequoiaImeServer --parallel
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Stage build artifacts
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path artifact-out | Out-Null
+          Copy-Item "server/build-release/bin/Release/MetasequoiaImeServer.exe" "artifact-out/" -Force
+          Get-ChildItem "server/build-release/bin/Release/*.dll" -ErrorAction SilentlyContinue | ForEach-Object {
+            Copy-Item $_.FullName "artifact-out/" -Force
+          }
+          if (-not (Test-Path "artifact-out/MetasequoiaImeServer.exe")) {
+            throw "MetasequoiaImeServer.exe was not built"
+          }
+          Get-ChildItem "artifact-out" | Format-Table Name, Length -AutoSize
+
+      - name: Upload MetasequoiaImeServer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MetasequoiaImeServer-custom
+          path: artifact-out
