@@ -11,8 +11,6 @@ jobs:
     name: Build Custom Server (x64)
     runs-on: windows-latest
     timeout-minutes: 90
-    env:
-      VCPKG_DEFAULT_BINARY_CACHE: ${{ runner.temp }}\vcpkg-archives
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -21,7 +19,10 @@ jobs:
 
       - name: Prepare vcpkg cache directory
         shell: pwsh
-        run: New-Item -ItemType Directory -Force -Path "$env:VCPKG_DEFAULT_BINARY_CACHE" | Out-Null
+        run: |
+          $cacheDir = "$env:RUNNER_TEMP\vcpkg-archives"
+          New-Item -ItemType Directory -Force -Path $cacheDir | Out-Null
+          "VCPKG_DEFAULT_BINARY_CACHE=$cacheDir" >> $env:GITHUB_ENV
 
       - name: Cache vcpkg binary archives
         uses: actions/cache@v4
